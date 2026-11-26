@@ -1,50 +1,35 @@
-/** @odoo-module */
 /*
     Copyright 2024 Dixmit
     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 */
-import {PosStore} from "@point_of_sale/app/store/pos_store";
-import {_t} from "@web/core/l10n/translation";
+import {PosStore} from "@point_of_sale/app/services/pos_store";
 import {patch} from "@web/core/utils/patch";
-import {uuidv4} from "@point_of_sale/utils";
 
 patch(PosStore.prototype, {
     async copy_on_new_order(currentOrder) {
         if (!currentOrder) {
             return;
         }
-        if (this.isOpenOrderShareable()) {
-            this.sendDraftToServer();
+        // The order being duplicated has to reach the server before the copy is
+        // opened, otherwise the other trusted sessions never see it. 17.0 did it
+        // with `isOpenOrderShareable()` / `sendDraftToServer()`; their 20.0
+        // equivalents are `config.isShareable` / `syncAllOrders()`.
+        if (this.config.isShareable) {
+            await this.syncAllOrders();
         }
-        var json = currentOrder.export_as_JSON();
-        if (this.selectedOrder) {
-            this.selectedOrder.firstDraft = false;
-            this.selectedOrder.updateSavedQuantity();
-        }
-        var newJson = {
-            lines: [],
-            statement_ids: [],
-        };
-        for (var field of Object.values(this.pos_order_copy_fields)) {
-            if (field !== "lines" && json[field] !== undefined) {
-                newJson[field] = json[field];
+        const newVals = {};
+        for (const field of this.session._pos_order_copy_fields) {
+            const value = currentOrder[field];
+            // x2many values are records in 20.0: assigning them to the new
+            // order would move them instead of copying them.
+            if (field === "lines" || value === undefined || Array.isArray(value)) {
+                continue;
             }
+            newVals[field] = value;
         }
-        const newOrder = this.createReactiveOrder(newJson);
-        // We need to enforce some fields to be the standard ones
-        newOrder.date_order = luxon.DateTime.now();
-        newOrder.sequence_number = this.pos_session.sequence_number++;
-        newOrder.access_token = uuidv4();
-        newOrder.ticketCode = newOrder._generateTicketCode();
-        newOrder.uid = newOrder.generate_unique_id();
-        newOrder.name = _t("Order %s", newOrder.uid);
-        this.orders.add(newOrder);
-        this.selectedOrder = newOrder;
-        return newOrder;
-    },
-    async _processData(loadedData) {
-        await super._processData(...arguments);
-        this.pos_order_copy_fields = loadedData.pos_order_copy_fields;
-        this.pos_order_line_copy_fields = loadedData.pos_order_line_copy_fields;
+        // `date_order`, `sequence_number`, `access_token`, `ticket_code`,
+        // `pos_reference` and the order name are all set by `createNewOrder` /
+        // `setNextOrderRefs` in 20.0, the manual enforcement is gone.
+        return this.addNewOrder(newVals);
     },
 });

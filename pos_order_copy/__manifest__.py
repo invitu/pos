@@ -5,11 +5,14 @@
     "name": "Pos Order Copy",
     "summary": """
         Copy Orders from PoS Frontend""",
-    "version": "17.0.1.0.0",
+    "version": "20.0.1.0.0",
     "license": "AGPL-3",
     "author": "Dixmit,INVITU,Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/pos",
-    "depends": ["point_of_sale"],
+    # `shipping_date` moved from `point_of_sale` to `pos_stock` in 20.0: without
+    # that dependency the override in `models/pos_order.py` would create a new
+    # column on `pos.order` instead of flagging the real field as `copy=False`.
+    "depends": ["point_of_sale", "pos_stock"],
     "assets": {
         "point_of_sale._assets_pos": [
             "pos_order_copy/static/src/**/*.js",
