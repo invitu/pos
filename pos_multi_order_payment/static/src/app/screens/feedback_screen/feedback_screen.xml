@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates id="template" xml:space="preserve">
+
+    <t t-inherit="point_of_sale.FeedbackScreen" t-inherit-mode="extension">
+        <xpath
+            expr="//div[hasclass('desktop-format')]/button[@t-on-click.stop='() => this.onClick(true)']"
+            position="before"
+        >
+            <button
+                t-if="this.printOtherOrders"
+                class="button validation btn btn-primary btn-lg lh-lg text-truncate flex-basis-25 py-3 rounded-3"
+                t-on-click.stop="() => this.printNextOrder()"
+                name="print_next"
+            >
+                <i
+                    class="oi"
+                    data-icon="chevron_right"
+                    role="img"
+                    aria-label="Pay"
+                    title="Pay"
+                />
+                Print next
+            </button>
+        </xpath>
+        <xpath
+            expr="//div[hasclass('desktop-format')]/button[@t-on-click.stop='() => this.onClick(true)']"
+            position="attributes"
+        >
+            <attribute name="t-if">!this.printOtherOrders</attribute>
+        </xpath>
+        <xpath
+            expr="//div[hasclass('mobile-format')]//button[@t-on-click.stop='() => this.onClick(true)']"
+            position="before"
+        >
+            <div
+                class="btn-switchpane validation-button btn btn-primary flex-fill d-flex justify-content-center align-items-center rounded-0 fw-bolder fs-1"
+                t-if="this.printOtherOrders"
+                t-on-click.stop="() => this.printNextOrder()"
+                name="print_next"
+            >
+                Print next
+            </div>
+        </xpath>
+        <xpath
+            expr="//div[hasclass('mobile-format')]//button[@t-on-click.stop='() => this.onClick(true)']"
+            position="attributes"
+        >
+            <attribute name="t-if">!this.printOtherOrders</attribute>
+        </xpath>
+    </t>
+
+</templates>
