@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates id="template" xml:space="preserve">
+    <t
+        t-inherit="point_of_sale.PartnerLine"
+        t-inherit-mode="extension"
+        owl="1"
+    >
+        <xpath expr="//td[hasclass('partner-line-email')]" position="before">
+            <td class="partner-line-weight">
+                <span
+                    t-esc="this.props.partner.weight"
+                    t-if="this.props.partner.weight"
+                />
+            </td>
+        </xpath>
+        <xpath expr="//div[hasclass('partner-line-email')][1]" position="inside">
+            <div
+                t-if="this.ui.isSmall and this.props.partner.weight"
+                class="partner-line-weight mb-1"
+            >
+                <!-- The odoo_ui_icons font has no weight ligature, so the
+                     column label is spelled out instead of an icon. -->
+                <span class="me-2">Weight</span>
+                <t t-esc="this.props.partner.weight" />
+            </div>
+        </xpath>
+    </t>
+</templates>
