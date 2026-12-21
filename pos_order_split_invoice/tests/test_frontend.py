@@ -9,13 +9,13 @@ from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCom
 @odoo.tests.tagged("post_install", "-at_install")
 class TestPointOfSaleSplitInvoie(TestPointOfSaleHttpCommon):
     @classmethod
-    def setUpClass(cls, chart_template_ref=None):
-        super().setUpClass(chart_template_ref=chart_template_ref)
+    def setUpClass(cls):
+        super().setUpClass()
         cls.product_1 = cls.env["product.product"].create(
             {
                 "name": "Split Product 1",
                 "type": "consu",
-                "categ_id": cls.env.ref("product.product_category_all").id,
+                "categ_id": cls.env.ref("product.product_category_goods").id,
                 "available_in_pos": True,
             }
         )
@@ -82,13 +82,7 @@ class TestPointOfSaleSplitInvoie(TestPointOfSaleHttpCommon):
         )
 
     def test_lot_selection(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-
-        self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
-            "SplitInvoice",
-            login="pos_user",
-        )
+        self.start_pos_tour("SplitInvoice")
         move = self.env["account.move"].search([("partner_id", "=", self.partner.id)])
         self.assertTrue(move)
         self.assertEqual(move.amount_untaxed, 81)

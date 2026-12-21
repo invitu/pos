@@ -7,7 +7,9 @@
         <field name="model">product.pricelist</field>
         <field name="inherit_id" ref="product.product_pricelist_view" />
         <field name="arch" type="xml">
-            <group name="pricelist_discounts" position="after">
+            <!-- 20.0: the "Configuration" page and its "pricelist_discounts"
+                 group disappeared from product.product_pricelist_view. -->
+            <group name="pricelist_settings" position="after">
                 <group name="pricelist_split_invoice" string="Splitting">
                     <field name="split_invoice_partner_id" />
                 </group>

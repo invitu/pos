@@ -10,8 +10,25 @@ from odoo.exceptions import UserError
 class PosOrder(models.Model):
     _inherit = "pos.order"
 
+    partner_id = fields.Many2one(tracking=True)
     splitting_partner_id = fields.Many2one("res.partner", readonly=True)
     splitting_move_id = fields.Many2one("account.move", readonly=True)
+
+    def write(self, vals):
+        res = super().write(vals)
+        for order in self:
+            if vals.get("partner_id") and order.splitting_move_id:
+                if order.splitting_move_id.payment_state == "not_paid":
+                    order.splitting_move_id.write(
+                        {"splitting_partner_id": order.partner_id.id}
+                    )
+                else:
+                    raise UserError(
+                        _(
+                            "You cannot update Partner in a pos order splitted into a partially paid splitted invoice"
+                        )
+                    )
+        return res
 
     def _process_saved_order(self, draft):
         self.splitting_partner_id = (
@@ -49,7 +66,9 @@ class PosOrder(models.Model):
 
     def _prepare_splitting_invoice_vals(self):
         self.ensure_one()
-        timezone = pytz.timezone(self._context.get("tz") or self.env.user.tz or "UTC")
+        timezone = pytz.timezone(
+            self.env.context.get("tz") or self.env.user.tz or "UTC"
+        )
         invoice_date = (
             fields.Datetime.now()
             if self.session_id.state == "closed"
@@ -64,11 +83,10 @@ class PosOrder(models.Model):
                 pos_refunded_invoice_ids.append(
                     orderline.refunded_orderline_id.order_id.splitting_move_id.id
                 )
-        split_partner = self.splitting_partner_id
         vals = {
             "invoice_origin": self.name,
             "pos_refunded_invoice_ids": pos_refunded_invoice_ids,
-            "journal_id": self.session_id.config_id.invoice_journal_id.id,
+            "journal_id": self.session_id.config_id.journal_id.id,
             "move_type": "out_invoice" if self.amount_total >= 0 else "out_refund",
             "ref": self.name,
             "partner_id": self.splitting_partner_id.id,
@@ -76,20 +94,20 @@ class PosOrder(models.Model):
             "currency_id": self.currency_id.id,
             "invoice_user_id": self.user_id.id,
             "invoice_date": invoice_date.astimezone(timezone).date(),
-            "fiscal_position_id": split_partner.property_account_position_id.id,
+            "fiscal_position_id": self.splitting_partner_id.property_account_position_id.id,
             "invoice_line_ids": self._prepare_splitting_invoice_lines(),
-            "invoice_payment_term_id": split_partner.property_payment_term_id.id
+            "invoice_payment_term_id": self.splitting_partner_id.property_payment_term_id.id
             or False,
             "splitting_partner_id": self.partner_id.id,
             "splitting_order_id": self.id,
         }
-        if self.refunded_order_ids.splitting_move_id:
+        if self.refunded_order_id.splitting_move_id:
             vals["ref"] = _(
-                "Reversal of: %s", self.refunded_order_ids.splitting_move_id.name
+                "Reversal of: %s", self.refunded_order_id.splitting_move_id.name
             )
-            vals["reversed_entry_id"] = self.refunded_order_ids.splitting_move_id.id
-        if self.note:
-            vals.update({"narration": self.note})
+            vals["reversed_entry_id"] = self.refunded_order_id.splitting_move_id.id
+        if self.internal_note:
+            vals.update({"narration": self.internal_note})
         return vals
 
     def _get_splitting_partner_bank_id(self):
@@ -104,8 +122,7 @@ class PosOrder(models.Model):
         """Prepare a list of orm commands containing the dictionaries to fill the
         'invoice_line_ids' field when creating an invoice.
 
-        :return: A list of Command.create to fill 'invoice_line_ids' when calling
-        account.move.create.
+        :return: A list of Command.create to fill 'invoice_line_ids' when calling account.move.create.
         """
         sign = 1 if self.amount_total >= 0 else -1
         line_values_list = self._prepare_tax_base_splitting_line_values(sign=sign)
@@ -116,11 +133,11 @@ class PosOrder(models.Model):
                     0,
                     None,
                     {
-                        "product_id": line_values["product"].id,
+                        "product_id": line_values["product_id"].id,
                         "quantity": line_values["quantity"],
                         "price_unit": line_values["price_unit"],
                         "name": line_values["name"],
-                        "tax_ids": [(6, 0, line_values["taxes"].ids)],
+                        "tax_ids": [(6, 0, line_values["tax_ids"].ids)],
                         "product_uom_id": line_values["uom"].id,
                     },
                 )
@@ -129,12 +146,11 @@ class PosOrder(models.Model):
         return invoice_lines
 
     def _prepare_tax_base_splitting_line_values(self, sign=1):
-        """Convert pos order lines into dictionaries that would be used to
-        compute taxes later.
+        """Convert pos order lines into dictionaries that would be used to compute taxes later.
 
         :param sign: An optional parameter to force the sign of amounts.
-        :return: A list of python dictionaries (see '_convert_to_tax_base_line_dict'
-        in account.tax).
+        :return: A list of python dictionaries (see
+            '_prepare_base_line_for_taxes_computation' in account.tax).
         """
         self.ensure_one()
         commercial_partner = self.splitting_partner_id.commercial_partner_id
@@ -147,10 +163,9 @@ class PosOrder(models.Model):
             if not account:
                 raise UserError(
                     _(
-                        "Please define income account for this product: "
-                        "'%(name)s' (id:%(id)d).",
-                        name=line.product_id.name,
-                        id=line.product_id.id,
+                        "Please define income account for this product: '%s' (id:%d).",
+                        line.product_id.name,
+                        line.product_id.id,
                     )
                 )
 
@@ -168,17 +183,16 @@ class PosOrder(models.Model):
             ).get_product_multiline_description_sale()
             base_line_vals_list.append(
                 {
-                    **self.env["account.tax"]._convert_to_tax_base_line_dict(
+                    **self.env["account.tax"]._prepare_base_line_for_taxes_computation(
                         line,
-                        partner=commercial_partner,
-                        currency=self.currency_id,
-                        product=line.product_id,
-                        taxes=line.tax_ids_after_fiscal_position,
+                        partner_id=commercial_partner,
+                        currency_id=self.currency_id,
+                        product_id=line.product_id,
+                        tax_ids=line.tax_ids_after_fiscal_position,
                         price_unit=line.split_invoice_amount,
                         quantity=sign * line.qty,
-                        price_subtotal=sign * line.split_invoice_amount * line.qty,
                         discount=line.discount,
-                        account=account,
+                        account_id=account,
                         is_refund=is_refund,
                     ),
                     "uom": line.product_uom_id,

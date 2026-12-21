@@ -1,41 +1,73 @@
-/** @odoo-module **/
-
-import {Product} from "@point_of_sale/app/store/models";
+import {ProductTemplate} from "@point_of_sale/app/models/product_template";
 import {patch} from "@web/core/utils/patch";
-const {DateTime} = luxon;
 
-patch(Product.prototype, {
-    getBasePrice() {
-        const formattedUnitPrice = this.env.utils.formatCurrency(
-            this.get_display_price()
-        );
-        if (this.to_weight) {
-            return `${formattedUnitPrice}/${this.get_unit().name}`;
+patch(ProductTemplate.prototype, {
+    /*
+        18.0 dropped Product.applicablePricelistItems / isPricelistItemUsable.
+        The rule lookup is now the cascade implemented in
+        ProductTemplateAccounting.getPrice (variant, template, category, global).
+    */
+    getSplitPricelistRule(pricelist, quantity, variant = false) {
+        if (!pricelist) {
+            return null;
         }
-        return formattedUnitPrice;
+        const productTmpl = (variant && variant.product_tmpl_id) || this;
+        let rule = null;
+        if (variant) {
+            rule = pricelist.findBestRule(
+                pricelist.getRulesByProductId(variant.id),
+                quantity
+            );
+        }
+        if (!rule) {
+            rule = pricelist.findBestRule(
+                pricelist.getRulesByTmplId(productTmpl.id),
+                quantity
+            );
+        }
+        if (!rule) {
+            const categoryRulesIds = pricelist.getCategoryRulesIds(
+                this.parentCategories
+            );
+            if (categoryRulesIds.length > 0) {
+                rule = pricelist.findBestRule(
+                    this.models["product.pricelist.item"].readMany(categoryRulesIds),
+                    quantity
+                );
+            }
+        }
+        if (!rule) {
+            const globalRulesIds = pricelist.getGlobalRulesIds();
+            if (globalRulesIds.length > 0) {
+                rule = pricelist.findBestRule(
+                    this.models["product.pricelist.item"].readMany(globalRulesIds),
+                    quantity
+                );
+            }
+        }
+        return rule && rule.compute_price === "split" ? rule : null;
     },
-    get_price(pricelist, quantity, price_extra = 0, recurring = false) {
-        let price = super.get_price(...arguments);
-        const date = DateTime.now();
-        const rules = pricelist
-            ? (this.applicablePricelistItems[pricelist.id] || []).filter((item) =>
-                  this.isPricelistItemUsable(item, date)
-              )
-            : [];
-        const rule = rules.find(
-            (filter_rule) =>
-                !filter_rule.min_quantity || quantity >= filter_rule.min_quantity
-        );
-        if (rule && rule.compute_price === "split") {
+    getPrice(
+        pricelist,
+        quantity,
+        price_extra = 0,
+        recurring = false,
+        variant = false,
+        original_line = false,
+        related_lines = []
+    ) {
+        let price = super.getPrice(...arguments);
+        const rule = this.getSplitPricelistRule(pricelist, quantity, variant);
+        if (rule) {
             price -=
-                (this.get_price(
-                    this.pos.pricelists.find(
-                        (filter_pricelist) =>
-                            filter_pricelist.id === rule.split_base_pricelist_id[0]
-                    ),
+                (this.getPrice(
+                    rule.split_base_pricelist_id,
                     quantity,
                     price_extra,
-                    recurring
+                    recurring,
+                    variant,
+                    original_line,
+                    related_lines
                 ) *
                     rule.split_percentage) /
                 100;

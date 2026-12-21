@@ -11,7 +11,7 @@
                 <field name="splitting_move_id" invisible="not splitting_move_id" />
             </field>
             <xpath
-                expr="//field[@name='lines']//tree//field[@name='price_unit']"
+                expr="//field[@name='lines']//list//field[@name='price_unit']"
                 position="after"
             >
                 <field name="split_invoice_amount" optional="hide" widget="monetary" />

@@ -1,43 +1,29 @@
-/** @odoo-module **/
-
-import {Orderline} from "@point_of_sale/app/store/models";
+import {PosOrderline} from "@point_of_sale/app/models/pos_order_line";
 import {patch} from "@web/core/utils/patch";
-const {DateTime} = luxon;
 
-patch(Orderline.prototype, {
-    export_as_JSON() {
-        const json = super.export_as_JSON(...arguments);
-        json.split_invoice_amount = this.split_invoice_amount(
-            this.order.pricelist,
-            this.quantity
-        );
-        return json;
-    },
-    split_invoice_amount(pricelist, quantity, price_extra = 0, recurring = false) {
+patch(PosOrderline.prototype, {
+    /*
+        Renamed from split_invoice_amount(): since 18.0 the field of the same
+        name is carried by the record itself, a method would be shadowed by it.
+    */
+    splitInvoiceAmount(pricelist, quantity, price_extra = 0, recurring = false) {
         if (pricelist === undefined) {
             return 0;
         }
-        const date = DateTime.now();
-        const rules = (
-            this.product.applicablePricelistItems[pricelist.id] || []
-        ).filter((item) => this.product.isPricelistItemUsable(item, date));
-        const rule = rules.find(
-            (check_rule) =>
-                !check_rule.min_quantity || quantity >= check_rule.min_quantity
-        );
-        if (rule && rule.compute_price === "split") {
-            let price = this.product.lst_price + (price_extra || 0);
+        const product = this.product_id;
+        const productTmpl = product.product_tmpl_id;
+        const rule = productTmpl.getSplitPricelistRule(pricelist, quantity, product);
+        if (rule) {
+            let price = product.lst_price + (price_extra || 0);
             if (rule.split_base === "pricelist") {
-                const base_pricelist = this.pos.pricelists.find(
-                    (filter_pricelist) =>
-                        filter_pricelist.id === rule.split_base_pricelist_id[0]
-                );
+                const base_pricelist = rule.split_base_pricelist_id;
                 if (base_pricelist) {
-                    price = this.product.get_price(
+                    price = productTmpl.getPrice(
                         base_pricelist,
                         quantity,
                         price_extra,
-                        recurring
+                        recurring,
+                        product
                     );
                 }
             } else if (rule.base === "standard_price") {

@@ -1,30 +1,32 @@
-/** @odoo-module **/
-
-import {ConfirmPopup} from "@point_of_sale/app/utils/confirm_popup/confirm_popup";
-import {Order} from "@point_of_sale/app/store/models";
-import {ProductScreen} from "@point_of_sale/app/screens/product_screen/product_screen";
-import {_t} from "@web/core/l10n/translation";
+import {PosOrder} from "@point_of_sale/app/models/pos_order";
 import {patch} from "@web/core/utils/patch";
 
-patch(Order.prototype, {
-    canPay() {
-        if (
-            Boolean(!this.partner) &&
-            this.orderlines.filter((line) => {
-                return line.split_invoice_amount(this.pricelist, line.quantity) > 0;
+patch(PosOrder.prototype, {
+    hasSplittedLinesWithoutPartner() {
+        return (
+            Boolean(!this.partner_id) &&
+            this.lines.filter((line) => {
+                return line.splitInvoiceAmount(this.pricelist_id, line.getQuantity()) > 0;
             }).length > 0
-        ) {
-            if (ProductScreen === this.pos.mainScreen.component) {
-                // Warning should only be raised on Product Screen.
-                this.env.services.popup.add(ConfirmPopup, {
-                    title: _t("Partner is not defined"),
-                    body: _t(
-                        "You need to define a partner because some lines will be splitted"
-                    ),
-                });
-            }
+        );
+    },
+    canPay() {
+        if (this.hasSplittedLinesWithoutPartner()) {
             return false;
         }
         return super.canPay();
+    },
+    /*
+        18.0 removed export_as_JSON(): values computed on the fly are now written
+        on the record by setOrderPrices(), called just before the push.
+    */
+    setOrderPrices() {
+        super.setOrderPrices();
+        for (const line of this.lines) {
+            line.split_invoice_amount = line.splitInvoiceAmount(
+                this.pricelist_id,
+                line.getQuantity()
+            );
+        }
     },
 });

@@ -41,9 +41,20 @@ class ProductPricelistItem(models.Model):
         "product.pricelist", "Other Pricelist", check_company=True
     )
 
+    @api.model
+    def _load_pos_data_fields(self, config):
+        # 17.0 declared these through pos.session._product_pricelist_item_fields(),
+        # which disappeared in 18.0 in favour of the per-model loader.
+        result = super()._load_pos_data_fields(config)
+        result.append("split_invoice_partner_id")
+        result.append("split_base_pricelist_id")
+        result.append("split_percentage")
+        result.append("split_base")
+        return result
+
     @api.depends("split_base", "split_percentage", "split_base_pricelist_id")
     def _compute_rule_tip(self):
-        result = super()._compute_rule_tip()
+        super()._compute_rule_tip()
         base_selection_vals = {
             elem[0]: elem[1]
             for elem in self._fields["base"]._description_selection(self.env)
@@ -54,25 +65,23 @@ class ProductPricelistItem(models.Model):
         }
         for item in self.filtered(lambda r: r.compute_price == "split"):
             item.rule_tip = _(
-                "%(base)s paying %(percentage)s %% "
-                "of %(split_base)s by splitting partner",
+                "%(base)s paying %(split_percentage)s %% of %(split_base)s by splitting partner",
                 base=base_selection_vals[item.base],
-                percentage=item.split_percentage,
+                split_percentage=item.split_percentage,
                 split_base=split_base_selection_vals[item.split_base],
             )
-        return result
 
-    def _compute_base_price(self, product, quantity, uom, date, currency):
-        result = super()._compute_base_price(product, quantity, uom, date, currency)
+    def _compute_base_price(self, product, quantity, uom, **kwargs):
+        result = super()._compute_base_price(product, quantity, uom, **kwargs)
         if self.compute_price == "split" and not self.env.context.get(
             "pos_get_total_price"
         ):
-            return result - self._compute_split_price(
-                product, quantity, uom, date, currency
-            )
+            return result - self._compute_split_price(product, quantity, uom, **kwargs)
         return result
 
-    def _compute_split_price(self, product, quantity, uom, date, currency):
+    def _compute_split_price(
+        self, product, quantity, uom, *, currency=None, date=False, **kwargs
+    ):
         if self.compute_price != "split":
             return 0.0
         rule_base = self.split_base or "list_price"
@@ -92,6 +101,7 @@ class ProductPricelistItem(models.Model):
             src_currency = product.currency_id
             price = product._price_compute(rule_base, uom=uom, date=date)[product.id]
 
+        currency = currency or self.currency_id or self.env.company.currency_id
         if src_currency != currency:
             price = src_currency._convert(
                 price, currency, self.env.company, date, round=False

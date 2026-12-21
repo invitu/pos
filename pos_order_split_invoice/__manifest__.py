@@ -4,11 +4,9 @@
 {
     "name": "Pos Split Invoice",
     "summary": """
-        Allow to generate a secondary invoice from a point of
-        sale order for a second partner""",
-    "version": "17.0.1.0.0",
+        Allow to generatea secondary invoice from a point of sale order for a second partner""",
+    "version": "20.0.1.0.0",
     "license": "AGPL-3",
-    "development_status": "Alpha",
     "author": "Dixmit,INVITU,Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/pos",
     "depends": ["point_of_sale"],
@@ -25,9 +23,6 @@
             "pos_order_split_invoice/static/src/models/order.esm.js",
             "pos_order_split_invoice/static/src/models/order_line.esm.js",
             "pos_order_split_invoice/static/src/models/product.esm.js",
-            "pos_order_split_invoice/static/src/generic_components/product_card.esm.js",
-            "pos_order_split_invoice/static/src/generic_components/product_card.xml",
-            "pos_order_split_invoice/static/src/screens/product_screen/product_list.xml",
         ],
         "web.assets_tests": [
             "pos_order_split_invoice/static/tests/tours/**/*",
