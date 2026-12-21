@@ -1,15 +1,19 @@
-/** @odoo-module */
 /*
     Copyright 2024 Dixmit
     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 */
 import {AttachmentPopup} from "../attachment_popup/attachment_popup.esm";
-import {Component} from "@odoo/owl";
+import {Component, t, useProps} from "@odoo/owl";
+import {PosOrder} from "@point_of_sale/app/models/pos_order";
 import {useService} from "@web/core/utils/hooks";
 
 export class AttachmentsButton extends Component {
+    static template = "pos_order_attachment.AttachmentsButton";
+    props = useProps({
+        order: t.or([t.instanceOf(PosOrder), t.literal(null)]).optional(),
+    });
     setup() {
-        this.popup = useService("popup");
+        this.dialog = useService("dialog");
     }
 
     get message_attachment_count() {
@@ -17,12 +21,6 @@ export class AttachmentsButton extends Component {
     }
 
     async click() {
-        await this.popup.add(AttachmentPopup, {order: this.props.order});
+        await this.dialog.add(AttachmentPopup, {order: this.props.order});
     }
 }
-AttachmentsButton.template = "pos_order_attachment.AttachmentsButton";
-
-/*
-ReceiptScreen.addControlButton({
-    component: AttachmentsButton,
-});*/

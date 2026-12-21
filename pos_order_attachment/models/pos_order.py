@@ -63,11 +63,23 @@ class PosOrder(models.Model):
             vals_list
         )
 
-    def _export_for_ui(self, order):
-        result = super()._export_for_ui(order)
-        result["message_attachment_count"] = order.message_attachment_count
-        return result
-
     def pos_attachments(self):
         self.ensure_one()
-        return self._get_mail_thread_data_attachments()._attachment_format()
+        # `ir.attachment._attachment_format()` no longer exists in 20.0: the mail
+        # store builds its payload through `Store`, which is bus-oriented and not
+        # usable from a plain RPC. The 17.0 payload is rebuilt as-is here.
+        return [
+            {
+                "checksum": attachment.checksum,
+                "create_date": attachment.create_date,
+                "id": attachment.id,
+                "filename": attachment.name,
+                "name": attachment.name,
+                "size": attachment.file_size,
+                "res_name": attachment.res_name,
+                "mimetype": attachment.mimetype,
+                "type": attachment.type,
+                "url": attachment.url,
+            }
+            for attachment in self._get_mail_thread_data_attachments()
+        ]

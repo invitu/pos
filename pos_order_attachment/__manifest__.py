@@ -5,9 +5,8 @@
     "name": "Pos Attachment",
     "summary": """
         Add attachments on a point of sale order""",
-    "version": "17.0.1.0.1",
+    "version": "20.0.1.0.0",
     "license": "AGPL-3",
-    "development_status": "Alpha",
     "author": "Dixmit,Invitu,Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/pos",
     "depends": ["point_of_sale"],

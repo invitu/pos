@@ -12,17 +12,16 @@
                     class="oe_stat_button"
                     name="attachment_tree_view"
                     type="object"
-                    icon="fa-file-text-o"
+                    icon="article"
                 >
                 <field string="Documents" name="doc_count" widget="statinfo" />
                 </button>
             </div>
-            <sheet position="after">
-                <div class="oe_chatter">
-                    <field name="message_follower_ids" groups="base.group_user" />
-                    <field name="message_ids" />
-                </div>
-            </sheet>
+            <!-- The native chatter is reserved to POS managers, but every
+                 internal user needs it to reach the order attachments. -->
+            <xpath expr="//chatter" position="attributes">
+                <attribute name="groups">base.group_user</attribute>
+            </xpath>
         </field>
     </record>
 
@@ -32,7 +31,6 @@
         <field name="priority" eval="100" />
         <field name="arch" type="xml">
             <xpath expr="//search/filter[@name='invoiced']" position="before">
-                <field name="doc_count" invisible="1" />
                 <filter
                     string="Has attachments"
                     name="doc_count"

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates id="template" xml:space="preserve">
+    <t t-inherit="point_of_sale.FeedbackScreen" t-inherit-mode="extension">
+        <xpath
+            expr="//div[hasclass('desktop-format')]/button[@t-on-click.stop='() => this.onClick(true)']"
+            position="before"
+        >
+            <button
+                class="button validation btn btn-secondary btn-lg lh-lg text-truncate flex-basis-25 py-3 rounded-3"
+                t-on-click.stop="() => this.showAttachments()"
+                name="attachments"
+            >
+                <i
+                    class="oi"
+                    data-icon="attach_file"
+                    role="img"
+                    aria-label="Attachments"
+                    title="Attachments"
+                />
+                Attachments
+            </button>
+        </xpath>
+        <xpath
+            expr="//div[hasclass('mobile-format')]//button[@t-on-click.stop='() => this.onClick(true)']"
+            position="before"
+        >
+            <button
+                class="button validation btn btn-secondary btn-lg lh-lg text-truncate flex-basis-50"
+                t-on-click.stop="() => this.showAttachments()"
+                name="attachments"
+            >
+                Attachments
+            </button>
+        </xpath>
+    </t>
+</templates>
